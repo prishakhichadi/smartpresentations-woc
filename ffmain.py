@@ -1,36 +1,3 @@
-'''from ffstt import record_chunk, transcribe_local
-from ffsemantic_matcher import SemanticMatcher
-import numpy as np
-
-bullet_points = [
-    "Introduce the project and team",
-    "Explain the problem statement",
-    "Describe the methodology",
-    "Show results and analysis",
-    "Conclude and future work"
-]
-
-matcher = SemanticMatcher(bullet_points)
-
-while True:
-    audio = record_chunk()
-    if np.mean(np.abs(audio)) < 0.01:
-        print("⚠️ Too quiet — speak louder.")
-        continue
-
-    text = transcribe_local(audio)
-    print("📝 TEXT:", text.strip())
-
-    covered, missed = matcher.process_text(text)
-    if covered:
-        print(f"✅ Covered: {covered}")
-    if missed:
-        print(f"❌ Remaining bullets: {missed}")
-
-'''
-
-# ffmain.py
-
 import threading
 import tkinter as tk
 from ffoverlay_tk import FloatingOverlay
