@@ -5,26 +5,17 @@ from ffparagraph_tracker import ParagraphTracker
 import ffstt
 import time
 
-
-# ---------------------------------------------------------
-# CREATE ROOT WINDOW (VISIBLE!) — DO NOT WITHDRAW
-# ---------------------------------------------------------
-
 root = tk.Tk()
 root.title("App")
-root.geometry("300x200")   # Temporary size until overlay loads
+root.geometry("300x200")   
 
-
-# ---------------------------------------------------------
-# SCRIPT INPUT WINDOW AS TOPLEVEL
-# ---------------------------------------------------------
 
 input_win = tk.Toplevel(root)
 input_win.title("Enter Script")
 input_win.geometry("600x450")
 
-input_win.transient(root)       # Correct parent link
-input_win.grab_set()            # Keeps window in focus until Start pressed
+input_win.transient(root)       
+input_win.grab_set()           
 
 tk.Label(input_win, text="Enter your presentation script:",
          font=("Arial", 14)).pack(pady=6)
@@ -54,11 +45,6 @@ btn = tk.Button(input_win, text="Start", command=start_app,
 btn.pack(pady=10)
 
 
-
-# ---------------------------------------------------------
-# MAIN APP STARTS AFTER SCRIPT IS ENTERED
-# ---------------------------------------------------------
-
 def launch_overlay_and_stt():
     global overlay, tracker, stop_event
 
@@ -84,11 +70,5 @@ def launch_overlay_and_stt():
         daemon=True
     ).start()
 
-
-
-
-# ---------------------------------------------------------
-# START THE SINGLE TK INTERFACE LOOP
-# ---------------------------------------------------------
 
 root.mainloop()
