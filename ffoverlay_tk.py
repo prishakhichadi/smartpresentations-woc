@@ -1,11 +1,9 @@
-# ffoverlay_tk.py
-# Requires: pip install customtkinter
+
 import customtkinter as ctk
 import tkinter as tk
 import queue
 import textwrap
 
-# -------- Theme / palette (from your screenshot + chosen palette) ----------
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")  # customtkinter built-in theme base
 
@@ -17,7 +15,6 @@ TEXT = "#1B1B1B"         # primary text
 MUTED = "#6F7175"        # muted text
 ALERT = "#E95656"        # missed dot color
 
-# ---------- Floating overlay implemented with CustomTkinter ----------
 class FloatingOverlay:
     def __init__(self, root, stop_event, width=980, height=620):
         self.root = root
@@ -26,37 +23,27 @@ class FloatingOverlay:
         self.height = height
         self.queue = queue.Queue()
 
-        # Create frameless Toplevel window
         self.win = ctk.CTkToplevel(self.root)
         self.win.geometry(f"{width}x{height}+120+80")
         self.win.configure(fg_color=PANEL_BG)
-        self.win.overrideredirect(True)  # frameless
+        self.win.overrideredirect(True)  
         self.win.attributes("-topmost", True)
-        # slight transparency (optional): self.win.wm_attributes("-alpha", 0.98)
 
         # Drag support
         self.win.bind("<ButtonPress-1>", self._start_move)
         self.win.bind("<B1-Motion>", self._do_move)
 
-        # ESC handling
         self.win.bind("<Escape>", self._quit_all)
         self.root.bind("<Escape>", self._quit_all)
 
-        # --- Layout: left transcript (narrow) | right missed content (wide) ---
         self._build_layout()
 
-        # Start processing queue
         self._poll_queue()
 
-    # -------------------------
-    # Layout builders
-    # -------------------------
     def _build_layout(self):
-        # main container (padding)
         self.container = ctk.CTkFrame(self.win, fg_color=PANEL_BG, corner_radius=12)
         self.container.place(relx=0, rely=0, relwidth=1, relheight=1)
 
-        # top bar (drag handle + title + close)
         top_bar = ctk.CTkFrame(self.container, fg_color=PANEL_BG, corner_radius=0)
         top_bar.pack(side="top", fill="x", padx=12, pady=(8, 6))
 
@@ -64,22 +51,18 @@ class FloatingOverlay:
                              text_color=MUTED, font=ctk.CTkFont(size=11, weight="bold"))
         title.pack(side="top", pady=2)
 
-        # split pane
         split = ctk.CTkFrame(self.container, fg_color=PANEL_BG, corner_radius=0)
         split.pack(fill="both", expand=True, padx=12, pady=(4, 12))
 
-        # Left panel: Live Transcript / Current Paragraph
         left_w = int(self.width * 0.30)
         self.left_frame = ctk.CTkFrame(split, width=left_w, fg_color="#FFFFFF", corner_radius=10)
         self.left_frame.pack(side="left", fill="y", padx=(0, 12), pady=6)
         self.left_frame.pack_propagate(False)
 
-        # Left header
         lh = ctk.CTkLabel(self.left_frame, text="LIVE TRANSCRIPT", font=ctk.CTkFont(size=11, weight="bold"),
                           text_color=ACCENT, fg_color="#FFFFFF")
         lh.pack(anchor="nw", padx=16, pady=(12, 6))
 
-        # Current transcript text area (read-only)
         self.current_text = ctk.CTkLabel(self.left_frame, text="",
                                          wraplength=left_w-36,
                                          justify="left",
@@ -88,16 +71,13 @@ class FloatingOverlay:
                                          font=ctk.CTkFont(size=13))
         self.current_text.pack(anchor="nw", padx=16, pady=(2, 10))
 
-        # small muted subtext placeholder below
         self.current_sub = ctk.CTkLabel(self.left_frame, text="", wraplength=left_w-36,
                                        justify="left", text_color=MUTED, font=ctk.CTkFont(size=11))
         self.current_sub.pack(anchor="nw", padx=16, pady=(0, 10))
 
-        # filler skeleton / scroll area (visual affordance)
         self.left_skel = ctk.CTkFrame(self.left_frame, fg_color="#FFFFFF")
         self.left_skel.pack(fill="both", expand=True, padx=10, pady=10)
 
-        # vertical divider (thin)
         divider = ctk.CTkFrame(split, width=1, fg_color="#E8E8EC")
         divider.pack(side="left", fill="y", pady=6)
 
@@ -149,10 +129,8 @@ class FloatingOverlay:
         # Microphone floating button (bottom center)
         self._build_mic_button()
 
-    # -------------------------
-    # Card creation API
-    # -------------------------
 
+    
     def _create_card(self, title, body, slide_label=None):
         card = ctk.CTkFrame(self.cards_inner, fg_color=CARD_BG, corner_radius=10)
         card.pack(fill="x", padx=12, pady=(6, 8))
@@ -195,9 +173,8 @@ class FloatingOverlay:
 
         return card
 
-    # -------------------------
-    # Public API (called from ffmain)
-    # -------------------------
+ 
+    
     def set_current(self, text):
         # Accept multi-line text; set main and optional subtext
         main, _, rest = text.partition("\n\n")
@@ -212,29 +189,19 @@ class FloatingOverlay:
             self.current_sub.configure(text="")
 
     def display_missed(self, text):
-        # Append a card for a missed paragraph
-        # text can include a "title\n\nbody" structure; otherwise use first sentence as title
         title, _, body = text.partition("\n\n")
         title = title.strip()
         body = body.strip() if body.strip() else title
-        # incremental slide label (optional heuristic)
         self.missed_count += 1
         slide_label = None
 
-        # create card and append
         card = self._create_card(title=title, body=body, slide_label=slide_label)
         self.card_widgets.append(card)
-        # update badge
         self.badge_var.set(f"{self.missed_count} Items")
-        # refresh canvas scroll region (done automatically via bind)
-        # log
         print("[UI] display_missed called for:", title[:80])
 
-    # -------------------------
-    # Helpers & events
-    # -------------------------
+
     def _wrap_text(self, text, width_chars=70):
-        # simple wrapper for readability in labels
         lines = textwrap.fill(text, width=width_chars)
         return lines
 
@@ -284,9 +251,8 @@ class FloatingOverlay:
             self.mic_btn.configure(text="🔇", fg_color="#C4C4C4")
         # optionally inform main thread / STT to pause/resume via stop_event or a separate event
 
-    # -------------------------
-    # Drag helpers
-    # -------------------------
+
+    
     def _start_move(self, event):
         self._drag_x = event.x
         self._drag_y = event.y
@@ -296,18 +262,16 @@ class FloatingOverlay:
         y = event.y_root - self._drag_y
         self.win.geometry(f"+{x}+{y}")
 
-    # -------------------------
-    # Queue interface (used instead of direct calls)
-    # -------------------------
+
+    
     def set_current_async(self, text):
         self.queue.put(("current", text))
 
     def display_missed_async(self, text):
         self.queue.put(("missed", text))
 
-    # -------------------------
-    # Quit / close
-    # -------------------------
+
+    
     def _quit_all(self, event=None):
         print("[UI] ESC pressed — shutting down cleanly...")
         try:
