@@ -75,3 +75,7 @@ def stt_loop(callback, stop_event=None):
                 callback(text)
         except Exception as e:
             print("Error in stt_loop:", e)
+
+
+#hello
+
