@@ -35,3 +35,4 @@ class SemanticMatcher:
         missed = [b for b in self.bullets if b not in self.covered]
 
         return covered_bullet, missed
+

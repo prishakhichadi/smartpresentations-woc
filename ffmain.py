@@ -1,6 +1,3 @@
-
-# ffmain.py
-
 import threading
 import time
 import customtkinter as ctk
@@ -11,19 +8,10 @@ from ffoverlay_tk import FloatingOverlay
 from ffparagraph_tracker import SentenceTracker
 import ffstt
 
-
-
-# ---------------------------------------------------------
-# INITIALIZE ROOT (CustomTkinter)
-# ---------------------------------------------------------
-
 ctk.set_appearance_mode("light")
 
 root = ctk.CTk()
-root.attributes("-alpha", 0)   # invisible instead of withdrawn
-
-# ---------------------------------------------------------
-# SHOW SCRIPT ENTRY WINDOW (BLOCKS UNTIL SUBMITTED)
+root.attributes("-alpha", 0)   
 
 
 sw = ScriptWindow(root)
@@ -34,18 +22,13 @@ if not script:
     print("No script provided — exiting.")
     exit()
 
-root.deiconify()             # show main root AFTER script is entered
-
-
-# ---------------------------------------------------------
-# INITIALIZE OVERLAY + TRACKER + STT
-# ---------------------------------------------------------
+root.deiconify()             #??
 
 stop_event = threading.Event()
 
 overlay = FloatingOverlay(root, stop_event)
 tracker = SentenceTracker(script, threshold=0.45)
-tracker.set_callback(overlay.display_missed_async)   # async safe UI call
+tracker.set_callback(overlay.display_missed_async)   
 
 
 def stt_callback(text):
@@ -58,17 +41,12 @@ def stt_callback(text):
         overlay.set_current_async("Heard: " + text[:200])
 
 
-# Start STT thread
 threading.Thread(
     target=ffstt.stt_loop,
     args=(stt_callback, stop_event),
     daemon=True
 ).start()
 
-
-# ---------------------------------------------------------
-# RUN UI LOOP
-# ---------------------------------------------------------
 
 root.mainloop()
 

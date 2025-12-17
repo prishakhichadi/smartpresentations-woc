@@ -92,3 +92,4 @@ class ScriptWindow:
         y = event.y_root - self._drag_start_y
         self.win.geometry(f"+{x}+{y}")
         
+

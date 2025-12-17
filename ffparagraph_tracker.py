@@ -77,3 +77,6 @@ class SentenceTracker:
         if self.last_seen_idx >= 0:
             return self.sentences[self.last_seen_idx]["text"]
         return None
+
+#hi
+
