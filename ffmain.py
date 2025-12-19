@@ -1,7 +1,8 @@
 import threading
 import time
 import customtkinter as ctk
-
+from tkinter import filedialog
+from slide_controller import SlideController
 from ffscript_window import ScriptWindow
 from ffoverlay_tk import FloatingOverlay
 #from ffparagraph_tracker import ParagraphTracker
@@ -24,9 +25,26 @@ if not script:
 
 root.deiconify()             #??
 
+
+
+ppt_path = filedialog.askopenfilename(
+    title="Select PowerPoint file",
+    filetypes=[("PowerPoint files", "*.pptx")]
+)
+
+if not ppt_path:
+    print("No PPT selected — exiting.")
+    exit()
+
+slide_controller = SlideController(ppt_path)
+
+
 stop_event = threading.Event()
 
+
+
 overlay = FloatingOverlay(root, stop_event)
+overlay.set_slide_controller(slide_controller)
 tracker = SentenceTracker(script, threshold=0.45)
 tracker.set_callback(overlay.display_missed_async)   
 
