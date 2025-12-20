@@ -1,4 +1,3 @@
-# ffstt.py
 import sounddevice as sd
 import numpy as np
 import torch
@@ -33,21 +32,18 @@ def _record_chunk():
     # Convert to numpy float32 (shape: N,)
     return audio_16k.numpy()
 
-'''
+
 def _transcribe_audio_np(audio_16k_np):
-    # Whisper accepts numpy arrays (float32) representing audio samples
     try:
         result = _model.transcribe(audio_16k_np, fp16=False)
         return result.get("text", "").strip()
     except Exception as e:
-        # Return empty on failure and print error for debugging
         print("Whisper transcription error:", e)
         return ""
     
-'''
+
 
 def _transcribe_audio_np(audio_16k_np):
-    # Whisper accepts numpy arrays (float32) representing audio samples
     try:
         result = _model.transcribe(audio_16k_np, fp16=False)
 
@@ -56,7 +52,6 @@ def _transcribe_audio_np(audio_16k_np):
         
         return result.get("text", "").strip()
     except Exception as e:
-        # Return empty on failure and print error for debugging
         print("Whisper transcription error:", e)
         return ""
 
@@ -80,3 +75,6 @@ def stt_loop(callback, stop_event=None):
                 callback(text)
         except Exception as e:
             print("Error in stt_loop:", e)
+
+
+#hello
