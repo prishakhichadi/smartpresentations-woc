@@ -8,6 +8,9 @@ from ffoverlay_tk import FloatingOverlay
 #from ffparagraph_tracker import ParagraphTracker
 from ffparagraph_tracker import SentenceTracker
 import ffstt
+from ffslide_sentence_tracker import SlideSentenceTracker
+import time
+_last_ui_update = 0
 
 ctk.set_appearance_mode("light")
 
@@ -38,6 +41,8 @@ if not ppt_path:
 
 slide_controller = SlideController(ppt_path)
 
+root = ctk.CTk()
+root.withdraw()
 
 stop_event = threading.Event()
 
@@ -45,18 +50,46 @@ stop_event = threading.Event()
 
 overlay = FloatingOverlay(root, stop_event)
 overlay.set_slide_controller(slide_controller)
-tracker = SentenceTracker(script, threshold=0.45)
-tracker.set_callback(overlay.display_missed_async)   
+
+# Build slide → sentences dict
+slide_sentences = {
+    i: slide_controller.get_slide_sentences(i)
+    for i in range(slide_controller.total_slides)
+}
+
+tracker = SlideSentenceTracker(slide_sentences, threshold=0.45)
+tracker.set_missed_callback(
+    lambda sent, slide: overlay.display_missed_async(
+        f"Slide {slide + 1}\n\n{sent}"
+    )
+)
 
 
 def stt_callback(text):
-    tracker.update(text)
-    cur = tracker.current_sentence()
+    global _last_ui_update
 
+    # Ignore very short/noisy text
+    if len(text.strip()) < 5:
+        return
+
+    now = time.time()
+    if now - _last_ui_update < 0.4:
+        return  # throttle UI updates to ~2.5/sec
+
+    _last_ui_update = now
+
+    cur_slide = slide_controller.current_slide
+
+    tracker.update(text, cur_slide)
+
+    cur = tracker.current_sentence(cur_slide)
     if cur:
         overlay.set_current_async(cur)
     else:
-        overlay.set_current_async("Heard: " + text[:200])
+        # IMPORTANT: still show something so UI doesn't look dead
+        overlay.set_current_async("Listening…")
+
+
 
 
 threading.Thread(
