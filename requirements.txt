@@ -15,7 +15,6 @@ numpy
 
 #UI
 customtkinter
-tkinter
 
 #stdlib (installation not required) include: threading, tkinter, os, time, queue, textwrap, re
 

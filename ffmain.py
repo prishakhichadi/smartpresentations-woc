@@ -10,25 +10,29 @@ from ffparagraph_tracker import SentenceTracker
 import ffstt
 from ffslide_sentence_tracker import SlideSentenceTracker
 import time
+from ffweights import SOURCE_WEIGHTS, intrinsic_weight
+
 _last_ui_update = 0
+
 
 ctk.set_appearance_mode("light")
 
-root = ctk.CTk()
-root.attributes("-alpha", 0)   
-
+root = ctk.CTk() 
+root.geometry("1x1+0+0")   # tiny instead of withdrawn
+root.attributes("-alpha", 0)  # invisible but still mapped
 
 sw = ScriptWindow(root)
+
 root.wait_window(sw.win)     # waits until user presses "Start Presentation"
+
 
 script = sw.script_text
 if not script:
     print("No script provided — exiting.")
     exit()
 
+
 root.deiconify()             #??
-
-
 
 ppt_path = filedialog.askopenfilename(
     title="Select PowerPoint file",
@@ -41,7 +45,11 @@ if not ppt_path:
 
 slide_controller = SlideController(ppt_path)
 
-root = ctk.CTk()
+script_sentences = {
+    i: [s.strip() for s in script.split(".") if s.strip()]
+    for i in range(slide_controller.total_slides)
+}
+
 root.withdraw()
 
 stop_event = threading.Event()
@@ -52,10 +60,32 @@ overlay = FloatingOverlay(root, stop_event)
 overlay.set_slide_controller(slide_controller)
 
 # Build slide → sentences dict
-slide_sentences = {
-    i: slide_controller.get_slide_sentences(i)
-    for i in range(slide_controller.total_slides)
-}
+
+slide_sentences = {}
+
+for i in range(slide_controller.total_slides):
+    combined = []
+
+    # Script sentences (if any)
+    for s in script_sentences.get(i, []):
+        iw = intrinsic_weight(s)
+        combined.append({
+            "text": s,
+            "source": "script",
+            "weight": iw * SOURCE_WEIGHTS["script"]
+        })
+
+    # Slide sentences
+    for s in slide_controller.get_slide_sentences(i):
+        iw = intrinsic_weight(s)
+        combined.append({
+            "text": s,
+            "source": "slide",
+            "weight": iw * SOURCE_WEIGHTS["slide"]
+        })
+
+    slide_sentences[i] = combined
+
 
 tracker = SlideSentenceTracker(slide_sentences, threshold=0.45)
 tracker.set_missed_callback(
@@ -98,7 +128,7 @@ threading.Thread(
     daemon=True
 ).start()
 
-
+root.deiconify()
 root.mainloop()
 
 print("Application exited cleanly.")
