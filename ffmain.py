@@ -5,34 +5,32 @@ from tkinter import filedialog
 from slide_controller import SlideController
 from ffscript_window import ScriptWindow
 from ffoverlay_tk import FloatingOverlay
-#from ffparagraph_tracker import ParagraphTracker
 from ffparagraph_tracker import SentenceTracker
-import ffstt
 from ffslide_sentence_tracker import SlideSentenceTracker
-import time
+import ffstt
 from ffweights import SOURCE_WEIGHTS, intrinsic_weight
 
-_last_ui_update = 0
+from ffghost_summary import build_ghost_summary, format_ghost_summary
+from ffghost_summary_window import GhostSummaryWindow
 
 
 ctk.set_appearance_mode("light")
 
-root = ctk.CTk() 
-root.geometry("1x1+0+0")   # tiny instead of withdrawn
-root.attributes("-alpha", 0)  # invisible but still mapped
+root = ctk.CTk()
+root.withdraw()
 
 sw = ScriptWindow(root)
 
-root.wait_window(sw.win)     # waits until user presses "Start Presentation"
 
+root.wait_window(sw.win)
 
 script = sw.script_text
 if not script:
     print("No script provided — exiting.")
-    exit()
+    raise SystemExit
 
 
-root.deiconify()             #??
+# Select PowerPoint
 
 ppt_path = filedialog.askopenfilename(
     title="Select PowerPoint file",
@@ -40,42 +38,47 @@ ppt_path = filedialog.askopenfilename(
 )
 
 if not ppt_path:
-    print("No PPT selected — exiting.")
-    exit()
+    print("No PPT selected - exiting.")
+    raise SystemExit
+
+def split_script_by_slide(script_text):
+    return [
+        block.strip()
+        for block in script_text.split("\n\n")
+        if block.strip()
+    ]
+
+
+def sentences_from_block(block):
+    return [s.strip() for s in block.split(".") if s.strip()]
+
+
+script_blocks = split_script_by_slide(script)
+
+script_sentences = {}
+for slide_idx, block in enumerate(script_blocks):
+    script_sentences[slide_idx] = sentences_from_block(block)
+
 
 slide_controller = SlideController(ppt_path)
-
-script_sentences = {
-    i: [s.strip() for s in script.split(".") if s.strip()]
-    for i in range(slide_controller.total_slides)
-}
-
-root.withdraw()
-
-stop_event = threading.Event()
-
-
-
-overlay = FloatingOverlay(root, stop_event)
-overlay.set_slide_controller(slide_controller)
-
-# Build slide → sentences dict
 
 slide_sentences = {}
 
 for i in range(slide_controller.total_slides):
     combined = []
 
-    # Script sentences (if any)
     for s in script_sentences.get(i, []):
         iw = intrinsic_weight(s)
         combined.append({
-            "text": s,
-            "source": "script",
-            "weight": iw * SOURCE_WEIGHTS["script"]
-        })
+        "text": s,
+        "source": "script",   # or "slide"
+        "weight": iw * SOURCE_WEIGHTS["script"],
+        "spoken": False,
+        "missed": False
+})
 
-    # Slide sentences
+
+    # PPT sentences for this slide
     for s in slide_controller.get_slide_sentences(i):
         iw = intrinsic_weight(s)
         combined.append({
@@ -85,42 +88,60 @@ for i in range(slide_controller.total_slides):
         })
 
     slide_sentences[i] = combined
-
+-
 
 tracker = SlideSentenceTracker(slide_sentences, threshold=0.45)
+
+
+def show_ghost_summary():
+    summary_data = tracker.get_summary_data()
+    summary = build_ghost_summary(summary_data)
+    text = format_ghost_summary(summary)
+    GhostSummaryWindow(root, text)
+
+
+stop_event = threading.Event()
+
+overlay = FloatingOverlay(
+    root,
+    stop_event,
+    on_summary=show_ghost_summary
+)
+overlay.set_slide_controller(slide_controller)
+
+
 tracker.set_missed_callback(
-    lambda sent, slide: overlay.display_missed_async(
-        f"Slide {slide + 1}\n\n{sent}"
-    )
+    lambda sent, slide: overlay.display_missed_async({
+        "slide": slide,
+        "text": sent,
+        "ts": time.time()
+    })
 )
 
+
+# STT
+
+_last_ui_update = 0
 
 def stt_callback(text):
     global _last_ui_update
 
-    # Ignore very short/noisy text
     if len(text.strip()) < 5:
         return
 
     now = time.time()
     if now - _last_ui_update < 0.4:
-        return  # throttle UI updates to ~2.5/sec
+        return
 
     _last_ui_update = now
 
     cur_slide = slide_controller.current_slide
-
     tracker.update(text, cur_slide)
 
     cur = tracker.current_sentence(cur_slide)
-    if cur:
-        overlay.set_current_async(cur)
-    else:
-        # IMPORTANT: still show something so UI doesn't look dead
-        overlay.set_current_async("Listening…")
+    overlay.set_current_async(cur if cur else "Listening…")
 
-
-
+#stt thread begins
 
 threading.Thread(
     target=ffstt.stt_loop,
@@ -128,7 +149,10 @@ threading.Thread(
     daemon=True
 ).start()
 
-root.deiconify()
+
+
 root.mainloop()
 
+summary_data = tracker.get_summary_data()
+print(format_ghost_summary(build_ghost_summary(summary_data)))
 print("Application exited cleanly.")

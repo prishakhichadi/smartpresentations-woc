@@ -1,7 +1,10 @@
+
 import customtkinter as ctk
 import tkinter as tk
 import queue
 import textwrap
+import threading
+import time
 
 
 ctk.set_appearance_mode("dark")
@@ -17,7 +20,16 @@ ALERT = "#ef4444"
 
 
 class FloatingOverlay:
-    def __init__(self, root, stop_event, width=980, height=620):
+
+    def toggle_overlay_visibility(self, event=None):
+        self.overlay_hidden = not self.overlay_hidden
+
+        if self.overlay_hidden:
+            self.win.withdraw()
+        else:
+            self.win.deiconify()
+
+    def __init__(self, root, stop_event, on_summary=None, width=980, height=620):
         self.root = root
         self.stop_event = stop_event
         self.width = width
@@ -31,14 +43,20 @@ class FloatingOverlay:
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.attributes("-alpha", 0.93)
+        self.overlay_hidden = False
 
         self.win.bind("<ButtonPress-1>", self._start_move)
         self.win.bind("<B1-Motion>", self._do_move)
+        self.win.focus_force()
         self.win.bind("<Escape>", self._quit_all)
         self.root.bind("<Escape>", self._quit_all)
 
         self._build_layout()
         self._poll_queue()
+        self.on_summary = on_summary
+
+    def set_tracker(self, tracker):
+        self.tracker = tracker
 
 
     def _build_layout(self):
@@ -65,6 +83,8 @@ class FloatingOverlay:
             font=ctk.CTkFont(size=11),
         )
         self.lbl_current.pack(pady=(2, 0))
+        self.lbl_current.pack_forget()
+
 
         split = ctk.CTkFrame(self.container, fg_color=PANEL_BG)
         split.pack(fill="both", expand=True, padx=16, pady=(6, 14))
@@ -156,6 +176,22 @@ class FloatingOverlay:
         )
         self.btn_prev.pack(side="left", padx=6)
 
+        self.btn_summary = ctk.CTkButton(
+            ctrl,
+            text="Review",
+            width=110,
+            fg_color="#EDEFF3",
+            text_color="#1B1B1B",
+            hover_color="#DADDE3",
+            command=self.on_ghost_summary
+        )
+        self.btn_summary.pack(side="left", padx=8)
+
+        self.btn_next = ctk.CTkButton(
+            ctrl, text="Next ▶", width=90, command=self.on_next_slide
+        )
+        self.btn_next.pack(side="left", padx=6)
+
         self.status_lbl = ctk.CTkLabel(
             ctrl,
             text="Listening…",
@@ -176,13 +212,27 @@ class FloatingOverlay:
 
     def on_next_slide(self):
         if self.slide_controller:
+            # 1. finalize CURRENT slide first
+            self.tracker.finalize_slide(self.slide_controller.current_slide)
+
+            # 2. then move to next slide
             self.slide_controller.next_slide()
+
+            # 3. sync tracker slide index
+            self.tracker.current_slide = self.slide_controller.current_slide
+
             self.update_slide_label()
+
+
 
     def on_prev_slide(self):
         if self.slide_controller:
+            self.tracker.finalize_slide(self.slide_controller.current_slide)
             self.slide_controller.prev_slide()
+            self.tracker.current_slide = self.slide_controller.current_slide
             self.update_slide_label()
+
+
 
     def update_slide_label(self):
         if not self.slide_controller:
@@ -201,30 +251,39 @@ class FloatingOverlay:
             text=textwrap.fill(rest.strip(), 50) if rest.strip() else ""
         )
 
-    def display_missed(self, text):
-        title, _, body = text.partition("\n\n")
+    def display_missed(self, missed):
         self.missed_count += 1
 
+        slide = missed["slide"]
+        text = missed["text"]
+
+        header_text = f"Slide {slide + 1} · Missed #{self.missed_count}"
+
         card = ctk.CTkFrame(
-            self.cards_inner, fg_color=CARD_BG, corner_radius=14
+            self.cards_inner,
+            fg_color=CARD_BG,
+            corner_radius=14
         )
         card.pack(fill="x", padx=14, pady=8)
 
+        # Header
         ctk.CTkLabel(
             card,
-            text=title.strip(),
-            font=ctk.CTkFont(size=14, weight="bold"),
+            text=header_text,
+            font=ctk.CTkFont(size=13, weight="bold"),
             text_color=TEXT,
         ).pack(anchor="w", padx=14, pady=(10, 4))
 
+        # Body (the actual missed sentence)
         ctk.CTkLabel(
             card,
-            text=body.strip() or title.strip(),
+            text=text.strip(),
             wraplength=self.width - 420,
             justify="left",
             text_color=MUTED,
-            font=ctk.CTkFont(size=11),
+            font=ctk.CTkFont(size=12),
         ).pack(anchor="w", padx=14, pady=(0, 12))
+
 
 
     def _poll_queue(self):
@@ -260,8 +319,8 @@ class FloatingOverlay:
     def set_current_async(self, text):
         self.queue.put(("current", text))
 
-    def display_missed_async(self, text):
-        self.queue.put(("missed", text))
+    def display_missed_async(self, missed):
+        self.queue.put(("missed", missed))
 
     def _quit_all(self, event=None):
         try:
@@ -279,3 +338,8 @@ class FloatingOverlay:
 
     def run(self):
         self.root.mainloop()
+
+    def on_ghost_summary(self):
+        if self.on_summary:
+            self.on_summary()
+
