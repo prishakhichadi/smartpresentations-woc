@@ -3,14 +3,6 @@ import torch
 
 class SlideSentenceTracker:
     def __init__(self, slide_sentences, threshold=0.45):
-        """
-        slide_sentences:
-            {
-              slide_index: [
-                { "text": str, "source": "script"|"slide", "weight": float }
-              ]
-            }
-        """
         self.model = SentenceTransformer("all-MiniLM-L6-v2")
         self.threshold = threshold
         self.finalized_slides = set()

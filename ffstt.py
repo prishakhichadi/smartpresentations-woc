@@ -59,9 +59,8 @@ def _transcribe_audio_np(audio_16k_np):
 
 def stt_loop(callback, stop_event=None):
     """
-    Run an infinite loop recording audio chunks and calling callback(text) when text found.
-    - callback: function that receives a single argument (transcribed_text)
-    - stop_event: optional threading.Event to gracefully stop the loop
+    Run an infinite loop recording audio chunks and calling callback when text found.
+    callback: function that receives a single argument (transcribed_text)
     """
     print("STT loop started")
     while True:
@@ -75,6 +74,3 @@ def stt_loop(callback, stop_event=None):
                 callback(text)
         except Exception as e:
             print("Error in stt_loop:", e)
-
-
-#hello

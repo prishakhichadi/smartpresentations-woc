@@ -2,9 +2,7 @@
 
 import customtkinter as ctk
 
-# ----------------------------
-# Match Overlay Theme
-# ----------------------------
+
 ctk.set_appearance_mode("dark")
 
 PANEL_BG = "#0b1020"     # deep navy
@@ -43,9 +41,7 @@ class ScriptWindow:
         )
         container.pack(fill="both", expand=True, padx=24, pady=24)
 
-        # ----------------------------
-        # Header
-        # ----------------------------
+      
         ctk.CTkLabel(
             container,
             text="Script Input",
@@ -60,9 +56,7 @@ class ScriptWindow:
             font=ctk.CTkFont(size=12),
         ).pack(anchor="w", padx=8, pady=(0, 14))
 
-        # ----------------------------
-        # Script Card
-        # ----------------------------
+        
         card = ctk.CTkFrame(
             container,
             fg_color=CARD_BG,
@@ -81,9 +75,6 @@ class ScriptWindow:
         )
         self.textbox.pack(fill="both", expand=True, padx=18, pady=18)
 
-        # ----------------------------
-        # Footer Actions
-        # ----------------------------
         footer = ctk.CTkFrame(container, fg_color=PANEL_BG)
         footer.pack(fill="x", padx=4)
 
@@ -103,9 +94,6 @@ class ScriptWindow:
         self.textbox.focus_set()
 
 
-    # ----------------------------
-    # Logic (unchanged)
-    # ----------------------------
     def _finish(self):
         text = self.textbox.get("1.0", "end").strip()
         if not text:
@@ -113,9 +101,7 @@ class ScriptWindow:
         self.script_text = text
         self.win.destroy()
 
-    # ----------------------------
-    # Drag helpers
-    # ----------------------------
+    
     def _start_move(self, event):
         self._drag_start_x = event.x
         self._drag_start_y = event.y
